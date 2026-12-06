@@ -91,7 +91,9 @@ class LiveActionsTest < LiveAPI::TestCase
   end
 
   def test_notification_recipient_lifecycle
-    email = "#{LiveAPI.unique_name}@example.com"
+    # Waffo refuses a domain that cannot receive mail (example.com has a null MX), so this needs a
+    # real one. WAFFO_LIVE_EMAIL_DOMAIN overrides it.
+    email = "#{LiveAPI.unique_name}@#{ENV.fetch("WAFFO_LIVE_EMAIL_DOMAIN", "mailinator.com")}"
     id = client.add_notification_recipient(store_id: store_id, email: email).dig("recipient", "id")
 
     assert_includes client.notification_recipients(store_id: store_id).map { |recipient| recipient["email"] }, email
