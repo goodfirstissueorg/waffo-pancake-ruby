@@ -143,7 +143,10 @@ client.scan_prompt(prompt: "...")
 ```
 
 Every action takes `idempotency_key:` (1 to 256 characters of `A-Z a-z 0-9 _ -`). It is sent as
-`X-Idempotency-Key`, and Waffo keeps the answer for 24 hours. Nothing is sent unless you pass one:
+`X-Idempotency-Key`, and Waffo keeps the answer for 24 hours. Nothing is sent unless you pass one,
+and Waffo does not deduplicate a write without a key: a write retried after a timeout can run twice.
+Pass a key on every write that a retry could repeat. Use a key that is unique per request; a key
+built from a hash of the body, or a short guessable one, can collide with another request's key.
 
 ```ruby
 client.create_refund_ticket(..., idempotency_key: "refund-#{order.id}")
@@ -219,6 +222,20 @@ client.graphql("query ($id: String!) { payoutTicket(id: $id) { id status } }", i
 client.action("/v1/actions/some-group/some-action", { some_param: "..." })
 ```
 
+## Invoices
+
+Waffo gives every succeeded payment an `invoiceToken`, read with the payment's GraphQL fields.
+`Invoice.url` builds the buyer's invoice link from the payment id and that token. It returns nil
+while the token is missing, which is before the payment succeeds:
+
+```ruby
+Waffo::Pancake::Invoice.url("PAY_...", invoice_token)
+# => "https://pancake.waffo.ai/invoice/PAY_...?token=..."
+```
+
+The link is a bearer credential for that one invoice: it grants nothing else, and the receipt email
+contains the same link. `payments` selects `invoiceToken` by default.
+
 ## Webhooks
 
 Pass the raw body; a body that was parsed and re-serialized will not verify.
@@ -251,7 +268,28 @@ The platform's public keys are built in. When Waffo rotates them, set
 both), or pass `public_key:`. Timestamps may be up to 45 minutes old and 1 minute ahead by default
 (`tolerance:`, `future_tolerance:`, in seconds; `tolerance: 0` turns the check off).
 
-`Waffo::Pancake::Webhook::EVENT_TYPES` lists the event types.
+`Waffo::Pancake::Webhook::EVENT_TYPES` lists the 16 event types: payment, subscription, refund and
+store. `Webhook.family` names each one's family (`:payment`, `:refund`, `:subscription`, `:store`), and
+`event.store?` answers for the store family.
+
+`store.domain_changed` and `store.domain_unbound` carry the store's domain. A store that leaves
+production with `store.domain_unbound` gets it from production webhooks only; its `id` and `eventId`
+are plain UUIDs, not `PAY_xxx` style ids.
+
+### Payment, refund and store fields
+
+| Reader | Field | Events |
+|---|---|---|
+| `payment_timestamp` | `paymentTimestamp` | Payment, `refund.*`: UTC with milliseconds, e.g. `2026-03-10T08:29:58.412Z` |
+| `payment_method`, `payment_method_brand` | `paymentMethod`, `paymentMethodBrand` | Same, when known. The brand is an open string (`wechatpay`, `alipay`, `visa`, ...) |
+| `payment_id`, `payment_status`, `payment_date`, `payment_last4`, `payment_failure_reason` | `paymentId`, `paymentStatus`, `paymentDate`, `paymentLast4`, `paymentFailureReason` | Payment and `refund.*` events |
+| `refund_status`, `refund_reason`, `refund_created_at` | `refundStatus`, `refundReason`, `refundCreatedAt` | `refund.*` |
+| `plan_change` | `planChange` | `subscription.plan_changed`, `plan_change_scheduled`, `plan_change_failed` |
+| `store_id`, `store_name`, `old_domain`, `new_domain`, `effective_at` | `storeId`, `storeName`, `oldDomain`, `newDomain`, `effectiveAt` | `store.domain_changed`; `old_domain` is nil when the store had no verified domain |
+| `domain`, `unbound_at`, `unbind_method` | `domain`, `unboundAt`, `method` | `store.domain_unbound`; `unbind_method` is `"merchant"` or `"admin"` |
+
+A deprecated field read on an event that does not carry it (for example `amount` on a store event)
+reports the warning without raising.
 
 ### Amount fields
 

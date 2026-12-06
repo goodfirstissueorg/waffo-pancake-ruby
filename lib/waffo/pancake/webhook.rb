@@ -57,6 +57,7 @@ module Waffo
         subscription.plan_changed subscription.plan_change_scheduled subscription.plan_change_failed
         subscription.canceling subscription.uncanceled subscription.canceled subscription.past_due
         refund.succeeded refund.failed
+        store.domain_changed store.domain_unbound
       ].freeze
 
       module_function

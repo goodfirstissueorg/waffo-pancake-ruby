@@ -14,6 +14,16 @@ class WebhookTest < Minitest::Test
     assert_equal "subscription.activated", verify["eventType"]
   end
 
+  def test_event_types_lists_every_documented_type_and_each_has_a_family
+    types = Waffo::Pancake::Webhook::EVENT_TYPES
+
+    assert_equal 16, types.size
+    assert_includes types, "store.domain_changed"
+    assert_includes types, "store.domain_unbound"
+    assert_equal types.uniq, types
+    types.each { |type| refute_nil Waffo::Pancake::Webhook.family(type), "#{type} has no family" }
+  end
+
   def test_refuses_a_changed_body_or_another_key
     other = OpenSSL::PKey::RSA.generate(2048)
 

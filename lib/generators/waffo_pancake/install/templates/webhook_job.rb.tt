@@ -24,6 +24,12 @@ class WaffoWebhookJob < ApplicationJob
       # The renewal failed; the payment channel retries once, usually the next day.
     when "refund.succeeded"
       # event.data.refunded_amount, out of event.data.original_charged_amount actually collected.
+    when "store.domain_changed"
+      # The store serves event.data.new_domain from event.data.effective_at. event.data.old_domain
+      # is nil when the store had no verified domain before.
+    when "store.domain_unbound"
+      # The store left production at event.data.unbound_at (event.data.unbind_method: "merchant" or
+      # "admin"). event.data.domain is no longer bound to the store.
     end
 
     event.update!(processed_at: Time.current)

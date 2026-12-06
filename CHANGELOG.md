@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+- Webhook event types: `store.domain_changed` and `store.domain_unbound` (Waffo's November update),
+  so `EVENT_TYPES` lists 16. `Webhook.family` returns `:store` for them, and `Event#store?` answers.
+- `EventData` readers for the fields Waffo documents but the gem did not read: `payment_timestamp`,
+  `payment_method`, `payment_method_brand`, `payment_id`, `payment_status`, `payment_date`,
+  `payment_last4`, `payment_failure_reason`, `refund_status`, `refund_reason`, `refund_created_at`,
+  `plan_change`, `store_id`, `store_name`, `old_domain`, `new_domain`, `effective_at`, `domain`,
+  `unbound_at` and `unbind_method`.
+- Fixed: reading a deprecated field (`amount`, `total`, ...) on an event that does not carry its
+  replacement, such as a store event, raised `KeyError`. It now warns with the replacements for all
+  payment, refund and subscription events.
+- `Waffo::Pancake::Invoice.url(payment_id, invoice_token)`: the buyer's invoice link, nil until the
+  token exists.
+- GraphQL `PAYMENT_FIELDS` selects `invoiceToken`.
+- The generated `WaffoWebhookJob` template has branches for the two store events. Apps that already
+  ran the generator need to add them by hand.
+- README: the idempotency key is required for any write a retry could repeat.
+
 ## 0.4.0
 
 - Every endpoint in Waffo's API reference now has a method:

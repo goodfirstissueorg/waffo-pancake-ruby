@@ -8,6 +8,7 @@ require_relative "pancake/store_checkout"
 require_relative "pancake/deprecation"
 require_relative "pancake/webhook"
 require_relative "pancake/webhook/event"
+require_relative "pancake/invoice"
 require_relative "pancake/configuration"
 require_relative "pancake/railtie" if defined?(Rails::Railtie)
 

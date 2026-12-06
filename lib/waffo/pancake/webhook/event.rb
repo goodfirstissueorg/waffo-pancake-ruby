@@ -27,11 +27,13 @@ module Waffo
 
       module_function
 
-      # :payment (one charge), :refund, :subscription (a subscription's status), or nil.
+      # :payment (one charge), :refund, :subscription (a subscription's status), :store (a store's
+      # domain), or nil.
       def family(event_type)
         event_type = event_type.to_s
         return :payment if PAYMENT_EVENT_TYPES.include?(event_type)
         return :refund if REFUND_EVENT_TYPES.include?(event_type)
+        return :store if event_type.start_with?("store.")
 
         :subscription if event_type.start_with?("subscription.")
       end
@@ -68,6 +70,7 @@ module Waffo
         def payment? = family == :payment
         def refund? = family == :refund
         def subscription? = family == :subscription
+        def store? = family == :store
       end
 
       # The `data` of a delivery. Reading `amount`, `total`, `subtotal`, `taxAmount`, `taxRate` or
@@ -127,6 +130,41 @@ module Waffo
         def first_period? = period_number == 1
         def renewal? = period_number.is_a?(Integer) && period_number > 1
 
+        def store_id = self["storeId"]
+
+        # How the buyer paid, from the payment channel. Payment, refund and chargeback events.
+        # `payment_timestamp` is UTC with milliseconds; `payment_date` is its date part.
+        def payment_id = self["paymentId"]
+        def payment_status = self["paymentStatus"]
+        def payment_date = self["paymentDate"]
+        def payment_timestamp = self["paymentTimestamp"]
+        def payment_method = self["paymentMethod"]
+        # An open string, not an enum: "wechatpay", "alipay", "alipayhk", "visa", "mastercard", ...
+        def payment_method_brand = self["paymentMethodBrand"]
+        def payment_last4 = self["paymentLast4"]
+        def payment_failure_reason = self["paymentFailureReason"]
+
+        # Refund events only.
+        def refund_status = self["refundStatus"]
+        def refund_reason = self["refundReason"]
+        def refund_created_at = self["refundCreatedAt"]
+
+        # subscription.plan_changed, plan_change_scheduled and plan_change_failed only. Waffo's docs
+        # show it in examples only; its keys are direction, oldPlanName, oldAmount, newPlanName,
+        # newAmount, chargedAmount and effectiveDate.
+        def plan_change = self["planChange"]
+
+        # store.domain_changed: old_domain is nil when the store had no verified domain before.
+        def store_name = self["storeName"]
+        def old_domain = self["oldDomain"]
+        def new_domain = self["newDomain"]
+        def effective_at = self["effectiveAt"]
+
+        # store.domain_unbound (production webhooks only): unbind_method is "merchant" or "admin".
+        def domain = self["domain"]
+        def unbound_at = self["unboundAt"]
+        def unbind_method = self["method"]
+
         private
           def deprecated_read(key)
             replacements = DEPRECATED_FIELDS[key.to_s]
@@ -135,14 +173,16 @@ module Waffo
             Deprecation.warn(deprecation_message(key.to_s, replacements), caller_locations(2))
           end
 
+          # A family with its own replacement names it; any other family (or none) lists them all.
           def deprecation_message(key, replacements)
             family = Webhook.family(event_type)
-            instead = if family
+            specific = family && replacements.key?(family)
+            instead = if specific
                         reader(replacements.fetch(family))
                       else
                         replacements.map { |name, field| "#{reader(field)} on #{name} events" }.join(", ")
                       end
-            "Waffo webhook data[#{key.inspect}] is deprecated#{" on #{event_type}" if family}; read #{instead} " \
+            "Waffo webhook data[#{key.inspect}] is deprecated#{" on #{event_type}" if specific}; read #{instead} " \
               "instead. Waffo removes it in its next major API version, not before #{DEPRECATED_FIELDS_REMOVAL}."
           end
 

@@ -51,7 +51,68 @@ class WebhookEventTest < Minitest::Test
     refute event.subscription?
     assert_equal :subscription, Waffo::Pancake::Webhook.family("subscription.renewed")
     assert_equal :refund, Waffo::Pancake::Webhook.family("refund.failed")
-    assert_nil Waffo::Pancake::Webhook.family("store.created")
+    assert_nil Waffo::Pancake::Webhook.family("chargeback.created")
+  end
+
+  def test_store_events_have_their_own_family
+    unbound = event({ "id" => "uuid-1", "eventType" => "store.domain_unbound", "mode" => "prod",
+                      "data" => { "storeId" => "STO_1", "domain" => "shop.example",
+                                  "unboundAt" => "2026-11-02T10:00:00Z", "method" => "merchant" } })
+
+    assert_equal :store, Waffo::Pancake::Webhook.family("store.domain_changed")
+    assert unbound.store?
+    refute unbound.payment?
+    refute unbound.subscription?
+    assert_equal %w[shop.example 2026-11-02T10:00:00Z merchant],
+                 [unbound.data.domain, unbound.data.unbound_at, unbound.data.unbind_method]
+    assert_equal "STO_1", unbound.data.store_id
+    assert_empty @recorder.messages
+  end
+
+  def test_store_domain_changed_readers
+    changed = event({ "eventType" => "store.domain_changed",
+                      "data" => { "storeName" => "My Store", "oldDomain" => nil, "newDomain" => "new.example",
+                                  "effectiveAt" => "2026-11-01T09:00:00Z" } }).data
+
+    assert_equal "My Store", changed.store_name
+    assert_nil changed.old_domain
+    assert_equal "new.example", changed.new_domain
+    assert_equal "2026-11-01T09:00:00Z", changed.effective_at
+  end
+
+  def test_a_deprecated_field_on_a_store_event_warns_without_raising
+    event({ "eventType" => "store.domain_unbound", "data" => {} }).data["amount"]
+
+    assert_equal 1, @recorder.messages.size
+    assert_match(/data\["amount"\] is deprecated; read data\["chargedAmount"\] on payment events/,
+                 @recorder.messages[0])
+  end
+
+  def test_payment_readers_for_the_buyer_and_the_channel
+    data = event({ "eventType" => "order.completed",
+                   "data" => { "paymentId" => "PAY_1", "paymentStatus" => "succeeded",
+                               "paymentDate" => "2026-03-10", "paymentTimestamp" => "2026-03-10T08:29:58.412Z",
+                               "paymentMethod" => "ewallet", "paymentMethodBrand" => "alipay",
+                               "paymentLast4" => "", "paymentFailureReason" => nil } }).data
+
+    assert_equal %w[PAY_1 succeeded 2026-03-10 2026-03-10T08:29:58.412Z],
+                 [data.payment_id, data.payment_status, data.payment_date, data.payment_timestamp]
+    assert_equal %w[ewallet alipay], [data.payment_method, data.payment_method_brand]
+    assert_equal "", data.payment_last4
+    assert_nil data.payment_failure_reason
+    assert_empty @recorder.messages
+  end
+
+  def test_refund_and_plan_change_readers
+    refund = event({ "eventType" => "refund.failed",
+                     "data" => { "refundStatus" => "failed", "refundReason" => "duplicate",
+                                 "refundCreatedAt" => "2026-04-01T00:00:00Z" } }).data
+    plan = event({ "eventType" => "subscription.plan_changed",
+                   "data" => { "planChange" => { "direction" => "upgrade", "newAmount" => "19.00" } } }).data
+
+    assert_equal %w[failed duplicate 2026-04-01T00:00:00Z],
+                 [refund.refund_status, refund.refund_reason, refund.refund_created_at]
+    assert_equal "upgrade", plan.plan_change["direction"]
   end
 
   def test_new_amount_fields_read_without_warnings

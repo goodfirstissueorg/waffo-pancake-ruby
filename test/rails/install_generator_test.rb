@@ -32,6 +32,8 @@ class InstallGeneratorTest < Rails::Generators::TestCase
       assert_match(/Waffo::Pancake::Webhook::Event\.wrap\(payload\)/, model)
     end
     assert_file "app/jobs/waffo_webhook_job.rb", /retry_on Waffo::Pancake::Unavailable/
+    assert_file "app/jobs/waffo_webhook_job.rb", /when "store\.domain_unbound"/
+    assert_file "app/jobs/waffo_webhook_job.rb", /when "store\.domain_changed"/
   end
 
   def test_without_the_events_table

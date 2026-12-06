@@ -30,7 +30,8 @@ module Waffo
         SUBSCRIPTION_ORDER_FIELDS = "#{ORDER_FIELDS} billingPeriod isInTrial willRenew canReactivate " \
                                     "currentPeriodStart currentPeriodEnd canceledAt"
         PAYMENT_FIELDS = "id orderId status refundStatus orderMerchantExternalId periodNumber testMode " \
-                         "snapshotAmountDetails { subtotal listTotal discountAmount taxAmount total currency } createdAt"
+                         "invoiceToken snapshotAmountDetails { subtotal listTotal discountAmount taxAmount total " \
+                         "currency } createdAt"
         REFUND_FIELDS = "id paymentId ticketId status testMode orderMerchantExternalId " \
                         "refundTicketMerchantExternalId pspAmountDetails { amount currency } createdAt"
         REFUND_TICKET_FIELDS = "id status refundTicketMerchantExternalId " \
