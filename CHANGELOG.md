@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
 - Webhook event types: `store.domain_changed` and `store.domain_unbound` (Waffo's November update),
   so `EVENT_TYPES` lists 16. `Webhook.family` returns `:store` for them, and `Event#store?` answers.
